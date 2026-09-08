@@ -18,6 +18,8 @@ This project was built as part of a structured learning roadmap focused on impro
 - Displays the full **base stat block**
 - Shows links to **official artwork and shiny artwork**
 - Smart name normalization (handles tricky names like `mr mime`, `farfetch'd`, etc.)
+- Specific messages for missing Pokémon, timeouts, connection failures, HTTP errors, and invalid JSON
+- Returns to the menu after handled failures so users can retry
 
 ---
 
@@ -63,9 +65,9 @@ Shiny: https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/
 Clone the repository and install the required dependency.
 
 ```bash
-git clone https://github.com/jamescharron100-cpu/pokemon-cli.git
-cd pokemon-cli
-pip install requests
+git clone https://github.com/jamescharron100-cpu/pokemon-info-cli.git
+cd pokemon-info-cli
+python3 -m pip install requests
 ```
 
 ---
@@ -100,17 +102,45 @@ pokemon_cli/
 ### Module Responsibilities
 
 **api.py**  
-Handles communication with the PokéAPI and returns raw Pokémon JSON data.
+Handles communication with PokéAPI and decodes the JSON response into a Python dictionary. Returns `None` for HTTP `404`; other request and JSON-decoding exceptions propagate to the caller.
 
 **logic.py**  
 Extracts useful data from the raw API response such as:
+
 - types
 - abilities
 - stats
 - artwork URLs
 
 **main.py**  
-Manages the command‑line interface, user input, formatting, and display.
+Manages the command‑line interface, user input, formatting, and display. Both search and random lookup use `fetch_and_display_pokemon()`, which catches Requests exceptions and displays the appropriate message in one shared place.
+
+---
+
+## Error Handling
+
+Requests use `timeout=5`, which sets five-second connection and read timeouts. This is not a five-second deadline for the entire operation; the read timeout limits waiting for incoming data.
+
+`api.py` checks for `404` before calling `response.raise_for_status()`. Other `4xx` and `5xx` responses raise an `HTTPError` before JSON decoding is attempted. Connection failures, timeouts, and invalid JSON raise their own exception types.
+
+The helper in `main.py` catches specific exceptions before the broader `RequestException` fallback. Handled failures return to the menu without attempting to display unavailable data. The fallback covers Requests-related failures, not arbitrary Python errors. Validation of the decoded Pokémon data structure is outside the current scope.
+
+## Manual Validation
+
+The following checks were performed during September 4–7, 2026:
+
+| Scenario | Method | Observed result |
+| --- | --- | --- |
+| Valid name lookup | Requested Pikachu from PokéAPI | Pokémon information displayed; Enter returned to the menu |
+| Missing Pokémon | Searched for `froggy` | Displayed `Pokémon not found.` and returned to the menu |
+| Random lookup | Selected the random option; received Kingdra | Pokémon information displayed |
+| Offline connection failure | Disabled Wi-Fi and searched for Pikachu | Displayed `Unable to connect to PokéAPI.` and returned to the menu |
+| Recovery after connection failure | Restored Wi-Fi and retried in the same running session | Pikachu information displayed successfully |
+| Timeout handler | Temporarily raised `requests.exceptions.Timeout` inside `fetch_pokemon()` | Displayed `Request timed out.` and returned to the menu |
+| HTTP-error handling | Temporarily set the received response's status to `500` before `raise_for_status()` | Displayed the HTTP-error message and returned to the menu |
+| JSON-error handler | Temporarily raised `requests.exceptions.JSONDecodeError` before decoding | Displayed `PokéAPI returned invalid data.` and returned to the menu |
+
+All temporary test statements were removed after validation. The timeout and JSON tests simulated exceptions to verify the handlers; they did not measure real timeout timing or feed malformed JSON through the decoder. The HTTP test changed the local response object, not the remote server. The broad `RequestException` fallback was not separately tested. These were manual checks, not an automated test suite.
 
 ---
 

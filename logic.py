@@ -9,7 +9,6 @@ def extract_basic_info(data):
         if entry["is_hidden"]:
             ability_name = f"{ability_name} (hidden)"
         abilities.append(ability_name)
-    
     artwork = data["sprites"]["other"]["official-artwork"]["front_default"]
     shiny_artwork = data["sprites"]["other"]["official-artwork"]["front_shiny"]
 

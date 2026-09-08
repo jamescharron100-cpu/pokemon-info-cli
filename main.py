@@ -1,7 +1,10 @@
-from api import fetch_pokemon
-from logic import extract_basic_info, extract_stats
 import random
 import time
+
+import requests
+
+from api import fetch_pokemon
+from logic import extract_basic_info, extract_stats
 
 
 def display_pokemon(data):
@@ -85,6 +88,28 @@ def search_animation():
     print()
 
 
+def fetch_and_display_pokemon(identifier):
+    try:
+        data = fetch_pokemon(identifier)
+    except requests.exceptions.Timeout:
+        print("Request timed out.")
+        return
+    except requests.exceptions.JSONDecodeError:
+        print("PokéAPI returned invalid data.")
+        return
+    except requests.exceptions.HTTPError:
+        print("PokéAPI server/request error occurred.")
+        return
+    except requests.exceptions.ConnectionError:
+        print("Unable to connect to PokéAPI.")
+        return
+    except requests.exceptions.RequestException:
+        print("An unexpected error occurred.")
+        return
+
+    display_pokemon(data)
+
+
 def main():
     """Run the interactive Pokémon info CLI menu."""
 
@@ -100,20 +125,16 @@ def main():
             name = input("Enter Pokémon name: ").strip()
             normalized_name = normalize_pokemon(name)
             search_animation()
-            data = fetch_pokemon(normalized_name)
-            display_pokemon(data)
-            
+            fetch_and_display_pokemon(normalized_name)
 
         elif choice == '2':
             pokemon_id = random.randint(1, 1025)
             search_animation()
-            data = fetch_pokemon(pokemon_id)
-            display_pokemon(data)
+            fetch_and_display_pokemon(pokemon_id)
 
         elif choice == '3':
             print("Goodbye!")
             break
-        
         else:
             print("Invalid choice. Enter 1, 2, or 3.")
 
